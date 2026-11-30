@@ -1,236 +1,189 @@
-# -DRIVER-DROWSINESS-DETECTION-SYSTEM-EAR-ALARM-
-
-A real-time driver monitor. The webcam tracks your eyes, the program
-computes the Eye Aspect Ratio (EAR), and if your eyes stay closed for
-more than 1 second an ALARM goes off. Normal blinks are counted but
-never trigger the alarm.
-
-SHORT VERSION: do the one-time setup (PART 1), then run
-               python main.py   (PART 2).
-Parts 3-5 are only needed to redo the dataset analysis or the report.
-
-
-WHAT YOU NEED
--------------
-- Windows 10/11 laptop with a webcam
-- Python 3.12 or newer   (check with:  python --version)
-- VS Code (or any terminal)
-- Internet the first time (to install libraries and the face model)
-
-
-=====================================================================
-PART 1 - ONE-TIME SETUP (about 5 minutes)
-=====================================================================
-
-1) Unzip the project. In VS Code: File > Open Folder, and select the
-   folder that directly contains main.py.
-
-   WARNING: "Extract All" often creates a folder inside a folder
-   (drowsiness_project\drowsiness_project). Open the INNER one.
-
-2) Open a terminal: Terminal > New Terminal.
-   The end of the prompt must be the project folder, for example:
-       PS C:\...\drowsiness_project>
-
-3) Allow scripts (once per Windows user). Without this, step 5 fails
-   with "running scripts is disabled on this system":
-
-       Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-
-   Type Y if it asks.
-
-4) Create a virtual environment:
-
-       python -m venv venv
-
-5) Activate it:
-
-       .\venv\Scripts\Activate.ps1
-
-   You must now see (venv) at the start of the line.
-   EVERY TIME you open a new terminal, run this activate command again.
-
-6) Install the libraries:
-
-       pip install -r requirements.txt
-
-7) Check everything works:
-
-       python -m pytest -q
-
-   Expected result:  8 passed
-
-
-=====================================================================
-PART 2 - RUN THE LIVE DETECTOR   *** MAIN PROGRAM ***
-=====================================================================
-
-       python main.py
-
-1) The first run downloads the face model (a few seconds).
-2) A yellow CALIBRATING message appears: keep your eyes OPEN and look
-   at the camera for 5 seconds. This measures YOUR normal eye opening.
-3) Green outlines appear around your eyes, with the EAR value on top.
-4) Try it:
-   - Blink normally          -> "Blinks" counter goes up, no alarm
-   - Close eyes for 2 sec    -> red DROWSINESS ALERT! banner + beeping
-   - Open your eyes          -> the alarm stops
-
-KEYS (click on the video window first):
-   q  = quit
-   m  = mark a test trial (press it, THEN close your eyes)
-   s  = sound on/off
-
-OPTIONS:
-   python main.py --seconds 1.5     alarm after 1.5 s instead of 1 s
-   python main.py --no-calibrate    skip calibration, use dataset
-                                    threshold (0.219)
-   python main.py --no-sound        visual alert only
-   python main.py --source 1        use a second / external webcam
-
-
-=====================================================================
-PART 3 - DATASET ANALYSIS (OPTIONAL - results already included)
-=====================================================================
-
-The "results" folder already contains the analysis of the full Kaggle
-dataset (ear_values.csv, threshold.json, charts). SKIP this part unless
-you want to redo it.
-
-1) Download the "Driver Drowsiness Dataset (DDD)" from Kaggle (free
-   account) and unzip it.
-
-2) Find the right folder path (usually inside an "archive" folder):
-
-       Get-ChildItem -Path $HOME\Downloads -Directory -Recurse -Filter "Non Drowsy" | Select-Object FullName
-
-   Use the printed path WITHOUT the final  \Non Drowsy
-
-3) Quick test (1,000 images, about 20 seconds):
-
-       python extract_ear.py --data "C:\Users\YOU\Downloads\archive\Driver Drowsiness Dataset (DDD)" --limit 500
-
-4) Full run (about 41,000 images, about 15 minutes):
-
-       python extract_ear.py --data "C:\Users\YOU\Downloads\archive\Driver Drowsiness Dataset (DDD)"
-
-5) Choose the threshold:
-
-       python tune_threshold.py
-
-
-=====================================================================
-PART 4 - LIVE TEST TRIALS (for the verification report)
-=====================================================================
-
-1) In the "results" folder, delete old practice logs (session_....csv
-   files that were not proper test runs). Otherwise their alarms are
-   counted as "unmarked alarms".
-
-2) Run:  python main.py
-   After calibration, do 10 trials:
-       press m  ->  close your eyes ~2 seconds  ->  open them
-   Blink normally between trials. Press q when done.
-
-3) If possible, repeat as separate runs in other conditions:
-       Run 1 - normal light, no glasses
-       Run 2 - dim light
-       Run 3 - with glasses
-       Run 4 - head slightly turned
-
-   Each run saves its own file: results\session_<date>_<time>.csv
-
-
-=====================================================================
-PART 5 - GENERATE THE VERIFICATION REPORT
-=====================================================================
-
-       python verify.py
-
-This creates results\verification_report.md plus the charts.
-(Open the .md file in VS Code and press Ctrl+Shift+V for the
-formatted view.) Run it again any time after new trials - the report
-and charts are rebuilt from all data in "results".
-
-The report has three levels:
-   1. Dataset test      - EAR accuracy on the 30% test split of DDD
-   2. Timing-logic test - 300 simulated drowsy episodes and
-                          2.5 hours of simulated normal blinking
-   3. Live test         - trials detected vs. missed from your
-                          webcam sessions
-
-
-=====================================================================
-TROUBLESHOOTING
-=====================================================================
-
-"running scripts is disabled on this system"
-    -> Part 1, step 3
-
-"No module named cv2" or "No module named mediapipe"
-    -> You forgot to activate:  .\venv\Scripts\Activate.ps1
-
-Terminal is in the wrong folder
-    -> cd into the folder that contains main.py
-
-"Could not open video source '0'"
-    -> Close Zoom / Teams / Camera app, or try:  --source 1
-
-"No images found" (extract_ear.py)
-    -> --data must point to the folder CONTAINING the "Drowsy" and
-       "Non Drowsy" folders (see Part 3, step 2)
-
-"no face" shown on screen
-    -> Face the camera, improve the lighting, move closer
-
-Alarm goes off while eyes are open
-    -> Restart and keep your eyes fully open during calibration
-
-"pip install mediapipe" fails
-    -> Install Python 3.12 and use:  py -3.12 -m venv venv
-
-WARNING / INFO lines when starting
-    -> Normal MediaPipe start-up messages, ignore them
-
-
-=====================================================================
-HOW IT WORKS (SHORT)
-=====================================================================
-
-  Webcam -> MediaPipe face landmarks (478 points, 6 per eye) -> EAR
-         -> smoothing -> EAR < threshold? -> closed-frame counter
-         -> closure shorter than 1 s = BLINK
-         -> closure of 1 s or more   = DROWSY -> ALARM
-
-  EAR = ( |p2-p6| + |p3-p5| ) / ( 2 x |p1-p4| )
-
-             p2    p3
-        p1              p4         open eye   ~ 0.25 - 0.35
-             p6    p5              closed eye ~ 0.05 - 0.15
-
-- Threshold 0.219, chosen from about 41,000 dataset images (ROC curve,
-  Youden's J). At start-up it is replaced by a personal threshold
-  from the 5-second calibration.
-- Temporal counter: frames needed = 1 second x camera FPS
-  (FPS is measured at start-up).
-- Safety features: short landmark glitches don't reset the counter;
-  losing the face (head dropping) counts as eyes closed.
-
-
-=====================================================================
-PROJECT FILES
-=====================================================================
-
-  main.py               Live webcam detector with alarm
-  extract_ear.py        Computes EAR for every dataset image
-  tune_threshold.py     Picks the EAR threshold + charts
-  verify.py             Runs all tests -> verification report
-  src\ear.py            EAR formula and eye landmark indices
-  src\landmarks.py      MediaPipe face landmark wrapper
-  src\detector.py       Blink / drowsiness counter logic
-  src\alarm.py          Alarm sound
-  src\data_utils.py     Train/test split, ROC, metrics
-  tests\test_logic.py   Unit tests
-
-Reference: T. Soukupova and J. Cech, "Real-Time Eye Blink Detection
-using Facial Landmarks", CVWW 2016.
+# Automated Eye-Blink and Drowsiness Detection System
+
+A real-time driver monitor. It tracks the eyes with facial landmarks, computes the
+**Eye Aspect Ratio (EAR)**, counts how long the eyes stay closed, and sounds an
+**audio alarm** when a closure lasts longer than a normal blink (1 second by default).
+
+---
+
+## 1. How it works
+
+```
+Webcam frame
+   │
+   ▼
+MediaPipe Face Landmarker ── 478 face points (we use 6 per eye)
+   │
+   ▼
+EAR = (|p2-p6| + |p3-p5|) / (2·|p1-p4|)       open ≈ 0.25-0.35, closed ≈ 0.05-0.15
+   │
+   ▼
+Smoothing (median of last 3 frames)
+   │
+   ▼
+EAR < threshold ?  ──► closed-frame counter (temporal threshold)
+   │
+   ├─ closure shorter than 1 s  → BLINK (counted, no alarm)
+   └─ closure reaches 1 s       → DROWSY EVENT → alarm ON until eyes reopen
+```
+
+Eye landmarks (MediaPipe indices, order p1…p6):
+
+```
+        p2   p3                 right eye: 33, 160, 158, 133, 153, 144
+    p1          p4              left eye : 362, 385, 387, 263, 373, 380
+        p6   p5
+```
+
+**Why a counter?** A blink lasts about 0.1–0.4 s. Only a closure lasting
+`drowsy_frames = ceil(seconds × FPS)` frames in a row (30 frames at 30 FPS) raises the alarm.
+
+**Safety choices that support "zero missed drowsy events":**
+- *Gap tolerance:* a closure is not reset by up to ~0.1 s of "open" frames (landmark glitches).
+- *No face = closed:* if the head drops forward and the face is lost, the counter keeps running.
+- *Personal calibration:* at start-up, 5 s of open eyes sets a threshold for the specific driver
+  (70 % of their normal open-eye EAR).
+
+### What the Kaggle dataset is used for
+EAR needs **no training**. The DDD dataset (face images in *Drowsy* / *Non Drowsy* folders) is used to:
+1. **Choose the EAR threshold with evidence** (ROC curve on the training split), and
+2. **Test** frame-level accuracy on a held-out test split.
+
+The images are stills, so they cannot test durations. Durations are tested by simulation
+(Level 2) and by the live webcam test (Level 3).
+
+---
+
+## 2. Project files
+
+| File | What it does |
+|---|---|
+| `main.py` | **Real-time app**: webcam, EAR overlay, alarm, event log |
+| `extract_ear.py` | Step 1: computes the EAR of every dataset image → `results/ear_values.csv` |
+| `tune_threshold.py` | Step 2: picks the threshold → `results/threshold.json` + plots |
+| `verify.py` | Step 4: runs all tests → `results/verification_report.md` |
+| `src/ear.py` | EAR formula and eye landmark indices |
+| `src/landmarks.py` | MediaPipe Face Landmarker wrapper (downloads the model on first run) |
+| `src/detector.py` | Temporal counter / blink / drowsiness logic |
+| `src/alarm.py` | Looping beep (Windows `winsound`, no extra install) |
+| `src/data_utils.py` | Train/test split, ROC, metrics |
+| `tests/test_logic.py` | Unit tests for EAR and the counter |
+
+---
+
+## 3. Setup (Windows, VS Code terminal)
+
+Open the project folder in VS Code, then in the terminal:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m pytest -q
+```
+
+You should see `8 passed`.
+
+> If `Activate.ps1` is blocked, run once:
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then try again.
+>
+> If `pip install mediapipe` fails on Python 3.14, install Python 3.12 from python.org and create
+> the venv with it: `py -3.12 -m venv venv`.
+
+The first run downloads the face model (~4 MB) into `models/`, so you need internet the first time.
+
+---
+
+## 4. Run it, step by step
+
+### Step 0 - Try the live demo right away (no dataset needed)
+```powershell
+python main.py
+```
+Keep your eyes open for the 5-second calibration, then try blinking (no alarm) and
+closing your eyes for 2 seconds (alarm). Press **q** to quit.
+
+### Step 1 - Download the dataset and compute EAR
+Download from Kaggle: *Driver Drowsiness Dataset (DDD)*, then unzip it. Point `--data` at the
+folder that **contains** the `Drowsy` and `Non Drowsy` folders.
+
+```powershell
+# quick check first (500 images per class, ~1 minute)
+python extract_ear.py --data "C:\Users\YOU\Downloads\Driver Drowsiness Dataset (DDD)" --limit 500
+
+# full run (can take 15-40 minutes; leave it running)
+python extract_ear.py --data "C:\Users\YOU\Downloads\Driver Drowsiness Dataset (DDD)"
+```
+
+### Step 2 - Choose the threshold
+```powershell
+python tune_threshold.py
+```
+This creates `results/threshold.json`, `ear_histogram.png` and `roc_curve.png`.
+
+### Step 3 - Live test (the "zero missed events" proof)
+```powershell
+python main.py
+```
+For each trial: **press `m`, then close your eyes for ~2 s**, then open them.
+Between trials, look normally and blink. Do about 10 trials per condition, for example:
+
+| Session | Condition |
+|---|---|
+| 1 | normal light, no glasses |
+| 2 | dim light |
+| 3 | with glasses |
+| 4 | head slightly turned / tilted |
+
+Each run saves `results/session_<date>_<time>.csv`.
+
+Useful options:
+```powershell
+python main.py --seconds 1.5        # alarm after 1.5 s instead of 1.0 s
+python main.py --no-calibrate       # use the dataset threshold only
+python main.py --threshold 0.22     # force a threshold
+python main.py --no-sound           # visual alert only
+python main.py --log-frames         # log EAR of every frame (for plots)
+python main.py --source video.mp4   # run on a recorded video
+```
+
+### Step 4 - Generate the verification report
+```powershell
+python verify.py
+```
+Open `results/verification_report.md` (in VS Code: right-click → *Open Preview*). It contains:
+
+- **Level 1 - Dataset test:** accuracy, recall, precision, F1, AUC, and a confusion matrix on the DDD test split
+- **Level 2 - Timing-logic test:** 300 simulated drowsy episodes, 300 × 30 s of normal blinking,
+  boundary tests (0.5 / 0.8 / 1.2 / 1.5 s closures), and detection latency
+- **Level 3 - Live test:** detected / missed trials per session, unmarked alarms, and latency
+- **Conclusion** against the requirement "zero missed drowsy events"
+
+---
+
+## 5. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Could not open video source '0'` | Close Zoom/Teams/Camera app; try `--source 1` |
+| "no face" all the time | Face the camera, improve lighting, move closer |
+| Alarm while eyes are open | Recalibrate with eyes fully open, or pass a lower `--threshold` |
+| Alarm too slow / never | Check the EAR on screen when eyes are closed: it must drop below the threshold |
+| `No images found` | `--data` must be the folder that contains `Drowsy` and `Non Drowsy` |
+| No sound | Check the volume; press **s** to toggle sound on |
+
+---
+
+## 6. Key points for the defense
+
+- **EAR is scale-invariant:** it is a ratio, so it does not depend on how far the driver is from the camera.
+- **Threshold choice:** Youden's J (max TPR − FPR) on the training split; tested on a separate test split.
+- **The temporal counter separates blinks from drowsiness:** frames = seconds × FPS, and FPS is measured at start-up.
+- **Trade-off:** a lower closure time or higher threshold means fewer misses but more false alarms.
+  The design favours never missing an event.
+- **Limitations:** sunglasses hide the eyes; very dark scenes break landmark detection (an IR camera would help);
+  DDD labels describe overall drowsiness (yawning, head pose), not only closed eyes.
+- **Possible extensions:** yawning detection with Mouth Aspect Ratio (MAR), head-pose/nodding detection,
+  PERCLOS (percentage of eye closure over a minute).
+
+Reference: T. Soukupová and J. Čech, "Real-Time Eye Blink Detection using Facial Landmarks," CVWW 2016.
